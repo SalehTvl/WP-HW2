@@ -1,7 +1,53 @@
-export default function App() {
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { loadAppData, saveAppData } from './logic/storage';
+import type { AppData } from './types/leitner';
+
+function PlaceholderPage({ title }: { title: string }) {
   return (
-    <main>
-      <h1>جعبه لایتنر</h1>
-    </main>
+    <section className="card">
+      <h1 className="page-title">{title}</h1>
+      <p className="muted">این صفحه در حال پیاده‌سازی است.</p>
+    </section>
   );
 }
+
+export default function App() {
+  const [{ data, warning }, setLoadState] = useState(() => loadAppData());
+
+  const updateData = (updater: (prev: AppData) => AppData) => {
+    setLoadState((prev) => ({
+      ...prev,
+      data: updater(prev.data),
+    }));
+  };
+
+  useEffect(() => {
+    saveAppData(data);
+  }, [data]);
+
+  return (
+    <BrowserRouter>
+      <Layout
+        warning={warning}
+        onDismissWarning={() => setLoadState((prev) => ({ ...prev, warning: null }))}
+        hasActiveSession={
+          data.activeSession !== null && data.activeSession.phase !== 'finished'
+        }
+      >
+        <Routes>
+          <Route path="/" element={<PlaceholderPage title="مجموعه‌ها" />} />
+          <Route path="/decks/:deckId" element={<PlaceholderPage title="مدیریت کارت‌ها" />} />
+          <Route path="/study" element={<PlaceholderPage title="جلسه مطالعه" />} />
+          <Route path="/all-cards" element={<PlaceholderPage title="همه کارت‌ها" />} />
+          <Route path="/settings" element={<PlaceholderPage title="تنظیمات" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </BrowserRouter>
+  );
+}
+
+export type { AppData };
+export type UpdateDataFn = (updater: (prev: AppData) => AppData) => void;
