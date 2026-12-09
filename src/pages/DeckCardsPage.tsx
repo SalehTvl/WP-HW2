@@ -6,7 +6,7 @@ import {
   updateClozeGroupCards,
 } from '../logic/cloze';
 import { formatDateTime } from '../logic/format';
-import { createId, isCardDue } from '../logic/leitner';
+import { createId, isCardDue, removeCardsFromSession } from '../logic/leitner';
 import type { AppData, Flashcard } from '../types/leitner';
 
 interface DeckCardsPageProps {
@@ -147,12 +147,7 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
       return {
         ...prev,
         cards: nextCards,
-        activeSession: prev.activeSession
-          ? {
-              ...prev.activeSession,
-              queue: prev.activeSession.queue.filter((id) => !removedIds.has(id)),
-            }
-          : null,
+        activeSession: removeCardsFromSession(prev.activeSession, removedIds, nowTs),
       };
     });
 
@@ -179,15 +174,12 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
   };
 
   const handleDeleteCard = (cardId: string) => {
+    const removedIds = new Set([cardId]);
+    const nowTs = Date.now();
     onUpdateData((prev) => ({
       ...prev,
       cards: prev.cards.filter((c) => c.id !== cardId),
-      activeSession: prev.activeSession
-        ? {
-            ...prev.activeSession,
-            queue: prev.activeSession.queue.filter((id) => id !== cardId),
-          }
-        : null,
+      activeSession: removeCardsFromSession(prev.activeSession, removedIds, nowTs),
     }));
   };
 

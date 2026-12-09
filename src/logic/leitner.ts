@@ -1,4 +1,4 @@
-import type { BoxNumber, Flashcard } from '../types/leitner';
+import type { BoxNumber, Flashcard, StudySession } from '../types/leitner';
 
 export const BOX_INTERVALS: Record<BoxNumber, number> = {
   1: 1,
@@ -83,4 +83,55 @@ export function getEarliestNextReviewAt(
     }
   }
   return earliest;
+}
+
+export function removeCardsFromSession(
+  session: StudySession | null,
+  removedIds: Set<string>,
+  now: number = Date.now(),
+): StudySession | null {
+  if (!session || removedIds.size === 0) {
+    return session;
+  }
+
+  let removedBeforeCurrent = 0;
+  let currentWasRemoved = false;
+
+  for (let i = 0; i < session.queue.length; i += 1) {
+    const id = session.queue[i];
+    if (!id || !removedIds.has(id)) continue;
+    if (i < session.currentIndex) {
+      removedBeforeCurrent += 1;
+    } else if (i === session.currentIndex) {
+      currentWasRemoved = true;
+    }
+  }
+
+  const nextQueue = session.queue.filter((id) => !removedIds.has(id));
+
+  if (session.phase === 'finished') {
+    return {
+      ...session,
+      queue: nextQueue,
+      currentIndex: Math.min(session.currentIndex, nextQueue.length),
+    };
+  }
+
+  const nextIndex = Math.max(0, session.currentIndex - removedBeforeCurrent);
+  if (nextIndex >= nextQueue.length) {
+    return {
+      ...session,
+      queue: nextQueue,
+      currentIndex: nextQueue.length,
+      phase: 'finished',
+      finishedAt: now,
+    };
+  }
+
+  return {
+    ...session,
+    queue: nextQueue,
+    currentIndex: nextIndex,
+    phase: currentWasRemoved ? 'question' : session.phase,
+  };
 }
