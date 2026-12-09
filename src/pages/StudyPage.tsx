@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatDateTime } from '../logic/format';
+import { formatDateTime, formatDuration } from '../logic/format';
 import {
   createId,
   getDueCardsForDeck,
@@ -125,6 +125,23 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
     });
   };
 
+  const handleEndEarly = () => {
+    const now = Date.now();
+    onUpdateData((prev) => {
+      if (!prev.activeSession || prev.activeSession.phase === 'finished') {
+        return prev;
+      }
+      return {
+        ...prev,
+        activeSession: {
+          ...prev.activeSession,
+          phase: 'finished',
+          finishedAt: now,
+        },
+      };
+    });
+  };
+
   const handleResetFinished = () => {
     onUpdateData((prev) => ({
       ...prev,
@@ -214,15 +231,57 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   }
 
   if (session.phase === 'finished') {
+    const totalAnswered = session.correctCount + session.wrongCount;
+    const successRate =
+      totalAnswered > 0 ? Math.round((session.correctCount / totalAnswered) * 100) : 0;
+    const durationMs = (session.finishedAt ?? Date.now()) - session.startedAt;
+
     return (
       <div className="study-container stack">
         <div className="card stack">
-          <h1 className="page-title">جلسه مطالعه به پایان رسید</h1>
-          <p className="muted">
-            مجموعه: {activeDeck?.name ?? 'نامشخص'} — درست: {session.correctCount} | غلط:{' '}
-            {session.wrongCount}
-          </p>
-          <div>
+          <h1 className="page-title">نتیجه جلسه مطالعه</h1>
+          <p className="muted">مجموعه: {activeDeck?.name ?? 'نامشخص'}</p>
+
+          <div className="grid">
+            <div className="card">
+              <div className="muted">پاسخ‌های درست</div>
+              <strong style={{ fontSize: 'var(--text-xl)', color: 'var(--color-success)' }}>
+                {session.correctCount}
+              </strong>
+            </div>
+            <div className="card">
+              <div className="muted">پاسخ‌های غلط</div>
+              <strong style={{ fontSize: 'var(--text-xl)', color: 'var(--color-danger)' }}>
+                {session.wrongCount}
+              </strong>
+            </div>
+            <div className="card">
+              <div className="muted">درصد موفقیت</div>
+              <strong style={{ fontSize: 'var(--text-xl)' }}>{successRate}٪</strong>
+            </div>
+            <div className="card">
+              <div className="muted">مدت جلسه</div>
+              <strong style={{ fontSize: 'var(--text-lg)' }}>
+                {formatDuration(durationMs)}
+              </strong>
+            </div>
+            <div className="card">
+              <div className="muted">کارت‌های تغییر جعبه داده</div>
+              <strong style={{ fontSize: 'var(--text-xl)' }}>
+                {session.changedBoxCardIds.length}
+              </strong>
+            </div>
+            {session.mode === 'timed' && (
+              <div className="card">
+                <div className="muted">کارت‌های تمام‌شده زمان</div>
+                <strong style={{ fontSize: 'var(--text-xl)', color: 'var(--color-warning)' }}>
+                  {session.timedOutCount}
+                </strong>
+              </div>
+            )}
+          </div>
+
+          <div className="row">
             <button
               type="button"
               className="btn btn-primary"
@@ -230,6 +289,9 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
             >
               شروع جلسه جدید
             </button>
+            <Link to="/" className="btn" onClick={handleResetFinished}>
+              بازگشت به مجموعه‌ها
+            </Link>
           </div>
         </div>
       </div>
@@ -262,6 +324,9 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
           </span>
           <span className="badge badge-success">درست: {session.correctCount}</span>
           <span className="badge badge-warning">غلط: {session.wrongCount}</span>
+          <button type="button" className="btn btn-danger" onClick={handleEndEarly}>
+            پایان زودهنگام
+          </button>
         </div>
       </div>
 
