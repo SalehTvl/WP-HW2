@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatDateTime, formatDuration } from '../logic/format';
 import {
@@ -7,7 +7,9 @@ import {
   getEarliestNextReviewAt,
   reviewCard,
 } from '../logic/leitner';
-import type { AppData, StudySession } from '../types/leitner';
+import type { AppData, StudyMode, StudySession } from '../types/leitner';
+
+const TIMED_SECONDS = 15;
 
 interface StudyPageProps {
   data: AppData;
@@ -20,6 +22,8 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   const [selectedDeckId, setSelectedDeckId] = useState<string>(
     queryDeckId || data.decks[0]?.id || '',
   );
+  const [selectedMode, setSelectedMode] = useState<StudyMode>('normal');
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(TIMED_SECONDS);
   const [startError, setStartError] = useState<string | null>(null);
 
   const session = data.activeSession;
@@ -48,7 +52,7 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
     const newSession: StudySession = {
       id: createId(),
       deckId: selectedDeckId,
-      mode: 'normal',
+      mode: selectedMode,
       phase: 'question',
       queue: dueCards.map((c) => c.id),
       currentIndex: 0,
@@ -82,11 +86,14 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
     });
   };
 
-  const handleSubmitAnswer = (isCorrect: boolean) => {
+  const handleSubmitAnswer = (isCorrect: boolean, timedOut: boolean = false) => {
     const now = Date.now();
     onUpdateData((prev) => {
       const current = prev.activeSession;
-      if (!current || current.phase !== 'answer') {
+      if (!current || current.phase === 'finished') {
+        return prev;
+      }
+      if (!timedOut && current.phase !== 'answer') {
         return prev;
       }
 
@@ -115,6 +122,7 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
           phase: isFinished ? 'finished' : 'question',
           correctCount: current.correctCount + (isCorrect ? 1 : 0),
           wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
+          timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
           changedBoxCardIds:
             boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
               ? [...current.changedBoxCardIds, targetCard.id]
@@ -124,6 +132,28 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
       };
     });
   };
+
+  useEffect(() => {
+    if (!session || session.mode !== 'timed' || session.phase === 'finished') {
+      return;
+    }
+
+    setRemainingSeconds(TIMED_SECONDS);
+    const intervalId = window.setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(intervalId);
+          handleSubmitAnswer(false, true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [session?.id, session?.currentIndex, session?.mode, session?.phase === 'finished']);
 
   const handleEndEarly = () => {
     const now = Date.now();
@@ -194,6 +224,23 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
                     {deck.name}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="study-mode-select" className="field-label">
+                حالت مطالعه
+              </label>
+              <select
+                id="study-mode-select"
+                className="select"
+                value={selectedMode}
+                onChange={(e) =>
+                  setSelectedMode(e.target.value === 'timed' ? 'timed' : 'normal')
+                }
+              >
+                <option value="normal">عادی (بدون محدودیت زمان)</option>
+                <option value="timed">زمان‌دار (۱۵ ثانیه برای هر کارت)</option>
               </select>
             </div>
 
@@ -333,6 +380,16 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
       <section className="study-card">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
           <span className="badge">جعبه {currentCard.box}</span>
+          {session.mode === 'timed' && (
+            <span
+              className={`timer-pill ${
+                remainingSeconds <= 5 ? 'timer-pill-danger' : ''
+              }`}
+              aria-live="polite"
+            >
+              زمان باقی‌مانده: {remainingSeconds} ثانیه
+            </span>
+          )}
         </div>
 
         <h2 style={{ margin: 0, fontSize: 'var(--text-xl)' }}>{currentCard.question}</h2>
