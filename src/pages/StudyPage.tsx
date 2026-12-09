@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatDateTime, formatDuration } from '../logic/format';
 import {
@@ -25,6 +25,7 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   const [selectedMode, setSelectedMode] = useState<StudyMode>('normal');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(TIMED_SECONDS);
   const [startError, setStartError] = useState<string | null>(null);
+  const submittedKeyRef = useRef<string | null>(null);
 
   const session = data.activeSession;
   const activeDeck = session
@@ -86,74 +87,94 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
     });
   };
 
-  const handleSubmitAnswer = (isCorrect: boolean, timedOut: boolean = false) => {
-    const now = Date.now();
-    onUpdateData((prev) => {
-      const current = prev.activeSession;
-      if (!current || current.phase === 'finished') {
-        return prev;
-      }
-      if (!timedOut && current.phase !== 'answer') {
-        return prev;
-      }
+  const handleSubmitAnswer = useCallback(
+    (isCorrect: boolean, timedOut: boolean = false) => {
+      const now = Date.now();
+      onUpdateData((prev) => {
+        const current = prev.activeSession;
+        if (!current || current.phase === 'finished') {
+          return prev;
+        }
+        if (!timedOut && current.phase !== 'answer') {
+          return prev;
+        }
 
-      const currentCardId = current.queue[current.currentIndex];
-      if (!currentCardId) return prev;
+        const submissionKey = `${current.id}:${current.currentIndex}`;
+        if (submittedKeyRef.current === submissionKey) {
+          return prev;
+        }
 
-      const targetCard = prev.cards.find((c) => c.id === currentCardId);
-      if (!targetCard) return prev;
+        const currentCardId = current.queue[current.currentIndex];
+        if (!currentCardId) return prev;
 
-      const updatedCard = reviewCard(
-        targetCard,
-        isCorrect,
-        prev.settings.testModeMinutes,
-        now,
-      );
-      const boxChanged = updatedCard.box !== targetCard.box;
-      const nextIndex = current.currentIndex + 1;
-      const isFinished = nextIndex >= current.queue.length;
+        const targetCard = prev.cards.find((c) => c.id === currentCardId);
+        if (!targetCard) return prev;
 
-      return {
-        ...prev,
-        cards: prev.cards.map((c) => (c.id === targetCard.id ? updatedCard : c)),
-        activeSession: {
-          ...current,
-          currentIndex: nextIndex,
-          phase: isFinished ? 'finished' : 'question',
-          correctCount: current.correctCount + (isCorrect ? 1 : 0),
-          wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
-          timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
-          changedBoxCardIds:
-            boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
-              ? [...current.changedBoxCardIds, targetCard.id]
-              : current.changedBoxCardIds,
-          finishedAt: isFinished ? now : null,
-        },
-      };
-    });
-  };
+        submittedKeyRef.current = submissionKey;
+
+        const updatedCard = reviewCard(
+          targetCard,
+          isCorrect,
+          prev.settings.testModeMinutes,
+          now,
+        );
+        const boxChanged = updatedCard.box !== targetCard.box;
+        const nextIndex = current.currentIndex + 1;
+        const isFinished = nextIndex >= current.queue.length;
+
+        return {
+          ...prev,
+          cards: prev.cards.map((c) => (c.id === targetCard.id ? updatedCard : c)),
+          activeSession: {
+            ...current,
+            currentIndex: nextIndex,
+            phase: isFinished ? 'finished' : 'question',
+            correctCount: current.correctCount + (isCorrect ? 1 : 0),
+            wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
+            timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
+            changedBoxCardIds:
+              boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
+                ? [...current.changedBoxCardIds, targetCard.id]
+                : current.changedBoxCardIds,
+            finishedAt: isFinished ? now : null,
+          },
+        };
+      });
+    },
+    [onUpdateData],
+  );
 
   useEffect(() => {
     if (!session || session.mode !== 'timed' || session.phase === 'finished') {
       return;
     }
 
+    submittedKeyRef.current = null;
+    const deadline = Date.now() + TIMED_SECONDS * 1000;
     setRemainingSeconds(TIMED_SECONDS);
-    const intervalId = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(intervalId);
-          handleSubmitAnswer(false, true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+
+    const syncTimer = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemainingSeconds(left);
+      if (left <= 0) {
+        handleSubmitAnswer(false, true);
+      }
+    };
+
+    const intervalId = window.setInterval(syncTimer, 250);
+    document.addEventListener('visibilitychange', syncTimer);
 
     return () => {
       window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', syncTimer);
     };
-  }, [session?.id, session?.currentIndex, session?.mode, session?.phase === 'finished']);
+  }, [
+    session?.id,
+    session?.currentIndex,
+    session?.mode,
+    session?.phase === 'finished',
+    handleSubmitAnswer,
+  ]);
 
   const handleEndEarly = () => {
     const now = Date.now();
