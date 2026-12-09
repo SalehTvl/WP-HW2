@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  createClozeCards,
+  parseClozeText,
+  updateClozeGroupCards,
+} from '../logic/cloze';
 import { formatDateTime } from '../logic/format';
 import { createId, isCardDue } from '../logic/leitner';
 import type { AppData, Flashcard } from '../types/leitner';
@@ -13,13 +18,17 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
   const { deckId } = useParams<{ deckId: string }>();
   const deck = data.decks.find((d) => d.id === deckId);
 
+  const [cardType, setCardType] = useState<'basic' | 'cloze'>('basic');
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
+  const [clozeText, setClozeText] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [editingClozeGroupId, setEditingClozeGroupId] = useState<string | null>(null);
   const [editQuestion, setEditQuestion] = useState('');
   const [editAnswer, setEditAnswer] = useState('');
+  const [editClozeText, setEditClozeText] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
 
   if (!deck) {
@@ -40,6 +49,24 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
 
   const handleCreateCard = (event: FormEvent) => {
     event.preventDefault();
+    const timestamp = Date.now();
+
+    if (cardType === 'cloze') {
+      const parsed = parseClozeText(clozeText);
+      if (!parsed.ok) {
+        setCreateError(parsed.error);
+        return;
+      }
+      const newCards = createClozeCards(deck.id, clozeText, parsed.items, timestamp);
+      onUpdateData((prev) => ({
+        ...prev,
+        cards: [...prev.cards, ...newCards],
+      }));
+      setClozeText('');
+      setCreateError(null);
+      return;
+    }
+
     const q = question.trim();
     const a = answer.trim();
     if (!q || !a) {
@@ -47,7 +74,6 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
       return;
     }
 
-    const timestamp = Date.now();
     const newCard: Flashcard = {
       id: createId(),
       deckId: deck.id,
@@ -69,9 +95,68 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
   };
 
   const startEdit = (card: Flashcard) => {
-    setEditingCardId(card.id);
-    setEditQuestion(card.question);
-    setEditAnswer(card.answer);
+    if (card.clozeGroupId && card.clozeSourceText) {
+      setEditingClozeGroupId(card.clozeGroupId);
+      setEditClozeText(card.clozeSourceText);
+      setEditingCardId(null);
+    } else {
+      setEditingCardId(card.id);
+      setEditQuestion(card.question);
+      setEditAnswer(card.answer);
+      setEditingClozeGroupId(null);
+    }
+    setEditError(null);
+  };
+
+  const handleSaveClozeEdit = (groupId: string) => {
+    const parsed = parseClozeText(editClozeText);
+    if (!parsed.ok) {
+      setEditError(parsed.error);
+      return;
+    }
+
+    const nowTs = Date.now();
+    onUpdateData((prev) => {
+      const existingGroup = prev.cards.filter((c) => c.clozeGroupId === groupId);
+      const updatedGroup = updateClozeGroupCards(
+        existingGroup,
+        deck.id,
+        groupId,
+        editClozeText,
+        parsed.items,
+        nowTs,
+      );
+      const updatedIds = new Set(updatedGroup.map((c) => c.id));
+      const removedIds = new Set(
+        existingGroup.filter((c) => !updatedIds.has(c.id)).map((c) => c.id),
+      );
+
+      let inserted = false;
+      const nextCards: Flashcard[] = [];
+      for (const c of prev.cards) {
+        if (c.clozeGroupId === groupId) {
+          if (!inserted) {
+            nextCards.push(...updatedGroup);
+            inserted = true;
+          }
+        } else {
+          nextCards.push(c);
+        }
+      }
+
+      return {
+        ...prev,
+        cards: nextCards,
+        activeSession: prev.activeSession
+          ? {
+              ...prev.activeSession,
+              queue: prev.activeSession.queue.filter((id) => !removedIds.has(id)),
+            }
+          : null,
+      };
+    });
+
+    setEditingClozeGroupId(null);
     setEditError(null);
   };
 
@@ -123,39 +208,85 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
       </div>
 
       <form className="card stack" onSubmit={handleCreateCard} noValidate>
-        <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>افزودن کارت جدید</h2>
-        <div>
-          <label htmlFor="card-question" className="field-label">
-            سوال
-          </label>
-          <textarea
-            id="card-question"
-            rows={2}
-            className="textarea"
-            placeholder="متن سوال را بنویسید..."
-            value={question}
-            onChange={(e) => {
-              setQuestion(e.target.value);
-              if (createError) setCreateError(null);
-            }}
-          />
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>افزودن کارت جدید</h2>
+          <div className="row">
+            <button
+              type="button"
+              className={`btn ${cardType === 'basic' ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setCardType('basic');
+                setCreateError(null);
+              }}
+            >
+              کارت ساده
+            </button>
+            <button
+              type="button"
+              className={`btn ${cardType === 'cloze' ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setCardType('cloze');
+                setCreateError(null);
+              }}
+            >
+              کارت جای‌خالی
+            </button>
+          </div>
         </div>
-        <div>
-          <label htmlFor="card-answer" className="field-label">
-            پاسخ
-          </label>
-          <textarea
-            id="card-answer"
-            rows={2}
-            className="textarea"
-            placeholder="متن پاسخ را بنویسید..."
-            value={answer}
-            onChange={(e) => {
-              setAnswer(e.target.value);
-              if (createError) setCreateError(null);
-            }}
-          />
-        </div>
+
+        {cardType === 'basic' ? (
+          <>
+            <div>
+              <label htmlFor="card-question" className="field-label">
+                سوال
+              </label>
+              <textarea
+                id="card-question"
+                rows={2}
+                className="textarea"
+                placeholder="متن سوال را بنویسید..."
+                value={question}
+                onChange={(e) => {
+                  setQuestion(e.target.value);
+                  if (createError) setCreateError(null);
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="card-answer" className="field-label">
+                پاسخ
+              </label>
+              <textarea
+                id="card-answer"
+                rows={2}
+                className="textarea"
+                placeholder="متن پاسخ را بنویسید..."
+                value={answer}
+                onChange={(e) => {
+                  setAnswer(e.target.value);
+                  if (createError) setCreateError(null);
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <div>
+            <label htmlFor="cloze-text" className="field-label">
+              متن جای‌خالی (عبارت‌های مخفی را داخل [[ ]] بگذارید)
+            </label>
+            <textarea
+              id="cloze-text"
+              rows={3}
+              className="textarea"
+              placeholder="مثال: پایتخت ایران [[تهران]] است و زبان رسمی آن [[فارسی]] می‌باشد."
+              value={clozeText}
+              onChange={(e) => {
+                setClozeText(e.target.value);
+                if (createError) setCreateError(null);
+              }}
+            />
+          </div>
+        )}
         {createError && <p className="error-text">{createError}</p>}
         <div>
           <button type="submit" className="btn btn-primary">
@@ -174,6 +305,42 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
           <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
             فهرست کارت‌ها ({deckCards.length})
           </h2>
+          {editingClozeGroupId && (
+            <div className="card stack">
+              <h3 style={{ margin: 0, fontSize: 'var(--text-base)' }}>
+                ویرایش کارت جای‌خالی (جعبه و زمان مرور کارت‌های بدون تغییر حفظ می‌شود)
+              </h3>
+              <textarea
+                rows={3}
+                className="textarea"
+                value={editClozeText}
+                onChange={(e) => {
+                  setEditClozeText(e.target.value);
+                  if (editError) setEditError(null);
+                }}
+              />
+              {editError && <p className="error-text">{editError}</p>}
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleSaveClozeEdit(editingClozeGroupId)}
+                >
+                  ذخیره تغییرات جای‌خالی
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setEditingClozeGroupId(null);
+                    setEditError(null);
+                  }}
+                >
+                  انصراف
+                </button>
+              </div>
+            </div>
+          )}
           {deckCards.map((card) => {
             const due = isCardDue(card, now);
             const isEditing = editingCardId === card.id;
@@ -232,6 +399,7 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
                     <div className="row" style={{ justifyContent: 'space-between' }}>
                       <div className="row">
                         <span className="badge">جعبه {card.box}</span>
+                        {card.clozeGroupId && <span className="badge">جای‌خالی</span>}
                         <span className={`badge ${due ? 'badge-due' : ''}`}>
                           {due
                             ? 'آماده مرور'
