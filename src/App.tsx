@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { loadAppData, saveAppData } from './logic/storage';
+import { AllCardsPage } from './pages/AllCardsPage';
 import { DeckCardsPage } from './pages/DeckCardsPage';
 import { DecksPage } from './pages/DecksPage';
 import { StudyPage } from './pages/StudyPage';
@@ -52,7 +53,10 @@ export default function App() {
             path="/study"
             element={<StudyPage data={data} onUpdateData={updateData} />}
           />
-          <Route path="/all-cards" element={<PlaceholderPage title="همه کارت‌ها" />} />
+          <Route
+            path="/all-cards"
+            element={<AllCardsPage data={data} onUpdateData={updateData} />}
+          />
           <Route path="/settings" element={<PlaceholderPage title="تنظیمات" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
