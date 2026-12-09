@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { loadAppData, saveAppData } from './logic/storage';
+import { DecksPage } from './pages/DecksPage';
 import type { AppData } from './types/leitner';
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -37,7 +38,10 @@ export default function App() {
         }
       >
         <Routes>
-          <Route path="/" element={<PlaceholderPage title="مجموعه‌ها" />} />
+          <Route
+            path="/"
+            element={<DecksPage data={data} onUpdateData={updateData} />}
+          />
           <Route path="/decks/:deckId" element={<PlaceholderPage title="مدیریت کارت‌ها" />} />
           <Route path="/study" element={<PlaceholderPage title="جلسه مطالعه" />} />
           <Route path="/all-cards" element={<PlaceholderPage title="همه کارت‌ها" />} />
