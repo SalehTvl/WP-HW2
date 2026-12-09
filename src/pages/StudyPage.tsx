@@ -7,9 +7,16 @@ import {
   getEarliestNextReviewAt,
   reviewCard,
 } from '../logic/leitner';
-import type { AppData, StudyMode, StudySession } from '../types/leitner';
+import type { AppData, Flashcard, StudyMode, StudySession } from '../types/leitner';
 
 const TIMED_SECONDS = 15;
+
+interface HistoryEntry {
+  cardBefore: Flashcard;
+  sessionBefore: StudySession;
+  cardAfter: Flashcard;
+  sessionAfter: StudySession;
+}
 
 interface StudyPageProps {
   data: AppData;
@@ -25,6 +32,8 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   const [selectedMode, setSelectedMode] = useState<StudyMode>('normal');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(TIMED_SECONDS);
   const [startError, setStartError] = useState<string | null>(null);
+  const [undoStack, setUndoStack] = useState<HistoryEntry[]>([]);
+  const [redoStack, setRedoStack] = useState<HistoryEntry[]>([]);
   const submittedKeyRef = useRef<string | null>(null);
 
   const session = data.activeSession;
@@ -69,6 +78,8 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
       ...prev,
       activeSession: newSession,
     }));
+    setUndoStack([]);
+    setRedoStack([]);
     setStartError(null);
   };
 
@@ -122,22 +133,35 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
         const nextIndex = current.currentIndex + 1;
         const isFinished = nextIndex >= current.queue.length;
 
+        const nextSession: StudySession = {
+          ...current,
+          currentIndex: nextIndex,
+          phase: isFinished ? 'finished' : 'question',
+          correctCount: current.correctCount + (isCorrect ? 1 : 0),
+          wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
+          timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
+          changedBoxCardIds:
+            boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
+              ? [...current.changedBoxCardIds, targetCard.id]
+              : current.changedBoxCardIds,
+          finishedAt: isFinished ? now : null,
+        };
+
+        if (current.mode === 'normal') {
+          const entry: HistoryEntry = {
+            cardBefore: targetCard,
+            sessionBefore: current,
+            cardAfter: updatedCard,
+            sessionAfter: nextSession,
+          };
+          setUndoStack((stack) => [...stack, entry]);
+          setRedoStack([]);
+        }
+
         return {
           ...prev,
           cards: prev.cards.map((c) => (c.id === targetCard.id ? updatedCard : c)),
-          activeSession: {
-            ...current,
-            currentIndex: nextIndex,
-            phase: isFinished ? 'finished' : 'question',
-            correctCount: current.correctCount + (isCorrect ? 1 : 0),
-            wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
-            timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
-            changedBoxCardIds:
-              boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
-                ? [...current.changedBoxCardIds, targetCard.id]
-                : current.changedBoxCardIds,
-            finishedAt: isFinished ? now : null,
-          },
+          activeSession: nextSession,
         };
       });
     },
@@ -176,8 +200,46 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
     handleSubmitAnswer,
   ]);
 
+  const handleUndo = () => {
+    if (!session || session.mode !== 'normal' || undoStack.length === 0) return;
+    const last = undoStack[undoStack.length - 1];
+    if (!last) return;
+
+    submittedKeyRef.current = null;
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, last]);
+
+    onUpdateData((prev) => ({
+      ...prev,
+      cards: prev.cards.map((c) =>
+        c.id === last.cardBefore.id ? last.cardBefore : c,
+      ),
+      activeSession: last.sessionBefore,
+    }));
+  };
+
+  const handleRedo = () => {
+    if (!session || session.mode !== 'normal' || redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    if (!next) return;
+
+    submittedKeyRef.current = null;
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, next]);
+
+    onUpdateData((prev) => ({
+      ...prev,
+      cards: prev.cards.map((c) =>
+        c.id === next.cardAfter.id ? next.cardAfter : c,
+      ),
+      activeSession: next.sessionAfter,
+    }));
+  };
+
   const handleEndEarly = () => {
     const now = Date.now();
+    setUndoStack([]);
+    setRedoStack([]);
     onUpdateData((prev) => {
       if (!prev.activeSession || prev.activeSession.phase === 'finished') {
         return prev;
@@ -194,6 +256,8 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   };
 
   const handleResetFinished = () => {
+    setUndoStack([]);
+    setRedoStack([]);
     onUpdateData((prev) => ({
       ...prev,
       activeSession: null,
@@ -392,6 +456,26 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
           </span>
           <span className="badge badge-success">درست: {session.correctCount}</span>
           <span className="badge badge-warning">غلط: {session.wrongCount}</span>
+          {session.mode === 'normal' && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={undoStack.length === 0}
+                onClick={handleUndo}
+              >
+                بازگردانی (Undo)
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={redoStack.length === 0}
+                onClick={handleRedo}
+              >
+                اعمال دوباره (Redo)
+              </button>
+            </>
+          )}
           <button type="button" className="btn btn-danger" onClick={handleEndEarly}>
             پایان زودهنگام
           </button>
