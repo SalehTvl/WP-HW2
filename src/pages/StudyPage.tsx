@@ -35,6 +35,8 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   const [undoStack, setUndoStack] = useState<HistoryEntry[]>([]);
   const [redoStack, setRedoStack] = useState<HistoryEntry[]>([]);
   const submittedKeyRef = useRef<string | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
   const session = data.activeSession;
   const activeDeck = session
@@ -100,70 +102,69 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
 
   const handleSubmitAnswer = useCallback(
     (isCorrect: boolean, timedOut: boolean = false) => {
+      const latest = dataRef.current;
+      const current = latest.activeSession;
+      if (!current || current.phase === 'finished') {
+        return;
+      }
+      if (!timedOut && current.phase !== 'answer') {
+        return;
+      }
+
+      const submissionKey = `${current.id}:${current.currentIndex}`;
+      if (submittedKeyRef.current === submissionKey) {
+        return;
+      }
+
+      const currentCardId = current.queue[current.currentIndex];
+      if (!currentCardId) return;
+
+      const targetCard = latest.cards.find((c) => c.id === currentCardId);
+      if (!targetCard) return;
+
+      submittedKeyRef.current = submissionKey;
       const now = Date.now();
-      onUpdateData((prev) => {
-        const current = prev.activeSession;
-        if (!current || current.phase === 'finished') {
-          return prev;
-        }
-        if (!timedOut && current.phase !== 'answer') {
-          return prev;
-        }
 
-        const submissionKey = `${current.id}:${current.currentIndex}`;
-        if (submittedKeyRef.current === submissionKey) {
-          return prev;
-        }
+      const updatedCard = reviewCard(
+        targetCard,
+        isCorrect,
+        latest.settings.testModeMinutes,
+        now,
+      );
+      const boxChanged = updatedCard.box !== targetCard.box;
+      const nextIndex = current.currentIndex + 1;
+      const isFinished = nextIndex >= current.queue.length;
 
-        const currentCardId = current.queue[current.currentIndex];
-        if (!currentCardId) return prev;
+      const nextSession: StudySession = {
+        ...current,
+        currentIndex: nextIndex,
+        phase: isFinished ? 'finished' : 'question',
+        correctCount: current.correctCount + (isCorrect ? 1 : 0),
+        wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
+        timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
+        changedBoxCardIds:
+          boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
+            ? [...current.changedBoxCardIds, targetCard.id]
+            : current.changedBoxCardIds,
+        finishedAt: isFinished ? now : null,
+      };
 
-        const targetCard = prev.cards.find((c) => c.id === currentCardId);
-        if (!targetCard) return prev;
+      onUpdateData((prev) => ({
+        ...prev,
+        cards: prev.cards.map((c) => (c.id === targetCard.id ? updatedCard : c)),
+        activeSession: nextSession,
+      }));
 
-        submittedKeyRef.current = submissionKey;
-
-        const updatedCard = reviewCard(
-          targetCard,
-          isCorrect,
-          prev.settings.testModeMinutes,
-          now,
-        );
-        const boxChanged = updatedCard.box !== targetCard.box;
-        const nextIndex = current.currentIndex + 1;
-        const isFinished = nextIndex >= current.queue.length;
-
-        const nextSession: StudySession = {
-          ...current,
-          currentIndex: nextIndex,
-          phase: isFinished ? 'finished' : 'question',
-          correctCount: current.correctCount + (isCorrect ? 1 : 0),
-          wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
-          timedOutCount: current.timedOutCount + (timedOut ? 1 : 0),
-          changedBoxCardIds:
-            boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
-              ? [...current.changedBoxCardIds, targetCard.id]
-              : current.changedBoxCardIds,
-          finishedAt: isFinished ? now : null,
+      if (current.mode === 'normal') {
+        const entry: HistoryEntry = {
+          cardBefore: targetCard,
+          sessionBefore: current,
+          cardAfter: updatedCard,
+          sessionAfter: nextSession,
         };
-
-        if (current.mode === 'normal') {
-          const entry: HistoryEntry = {
-            cardBefore: targetCard,
-            sessionBefore: current,
-            cardAfter: updatedCard,
-            sessionAfter: nextSession,
-          };
-          setUndoStack((stack) => [...stack, entry]);
-          setRedoStack([]);
-        }
-
-        return {
-          ...prev,
-          cards: prev.cards.map((c) => (c.id === targetCard.id ? updatedCard : c)),
-          activeSession: nextSession,
-        };
-      });
+        setUndoStack((stack) => [...stack, entry]);
+        setRedoStack([]);
+      }
     },
     [onUpdateData],
   );
