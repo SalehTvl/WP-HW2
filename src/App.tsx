@@ -5,17 +5,9 @@ import { loadAppData, saveAppData } from './logic/storage';
 import { AllCardsPage } from './pages/AllCardsPage';
 import { DeckCardsPage } from './pages/DeckCardsPage';
 import { DecksPage } from './pages/DecksPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { StudyPage } from './pages/StudyPage';
 import type { AppData } from './types/leitner';
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <section className="card">
-      <h1 className="page-title">{title}</h1>
-      <p className="muted">این صفحه در حال پیاده‌سازی است.</p>
-    </section>
-  );
-}
 
 export default function App() {
   const [{ data, warning }, setLoadState] = useState(() => loadAppData());
@@ -57,7 +49,10 @@ export default function App() {
             path="/all-cards"
             element={<AllCardsPage data={data} onUpdateData={updateData} />}
           />
-          <Route path="/settings" element={<PlaceholderPage title="تنظیمات" />} />
+          <Route
+            path="/settings"
+            element={<SettingsPage data={data} onUpdateData={updateData} />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>
