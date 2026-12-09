@@ -204,6 +204,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
           <Link to={`/study?deckId=${deck.id}`} className="btn btn-primary">
             شروع مطالعه
           </Link>
+          <Link to={`/quiz/${deck.id}`} className="btn">
+            آزمون نوشتاری
+          </Link>
         </div>
       </div>
 

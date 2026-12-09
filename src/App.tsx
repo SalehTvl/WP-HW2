@@ -7,6 +7,7 @@ import { DeckCardsPage } from './pages/DeckCardsPage';
 import { DecksPage } from './pages/DecksPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StudyPage } from './pages/StudyPage';
+import { WrittenQuizPage } from './pages/WrittenQuizPage';
 import type { AppData } from './types/leitner';
 
 export default function App() {
@@ -52,6 +53,10 @@ export default function App() {
           <Route
             path="/settings"
             element={<SettingsPage data={data} onUpdateData={updateData} />}
+          />
+          <Route
+            path="/quiz/:deckId"
+            element={<WrittenQuizPage data={data} />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
