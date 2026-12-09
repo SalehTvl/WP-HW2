@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { loadAppData, saveAppData } from './logic/storage';
 import { DeckCardsPage } from './pages/DeckCardsPage';
 import { DecksPage } from './pages/DecksPage';
+import { StudyPage } from './pages/StudyPage';
 import type { AppData } from './types/leitner';
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -47,7 +48,10 @@ export default function App() {
             path="/decks/:deckId"
             element={<DeckCardsPage data={data} onUpdateData={updateData} />}
           />
-          <Route path="/study" element={<PlaceholderPage title="جلسه مطالعه" />} />
+          <Route
+            path="/study"
+            element={<StudyPage data={data} onUpdateData={updateData} />}
+          />
           <Route path="/all-cards" element={<PlaceholderPage title="همه کارت‌ها" />} />
           <Route path="/settings" element={<PlaceholderPage title="تنظیمات" />} />
           <Route path="*" element={<Navigate to="/" replace />} />

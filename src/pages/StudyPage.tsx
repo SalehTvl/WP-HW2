@@ -1,0 +1,314 @@
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { formatDateTime } from '../logic/format';
+import {
+  createId,
+  getDueCardsForDeck,
+  getEarliestNextReviewAt,
+  reviewCard,
+} from '../logic/leitner';
+import type { AppData, StudySession } from '../types/leitner';
+
+interface StudyPageProps {
+  data: AppData;
+  onUpdateData: (updater: (prev: AppData) => AppData) => void;
+}
+
+export function StudyPage({ data, onUpdateData }: StudyPageProps) {
+  const [searchParams] = useSearchParams();
+  const queryDeckId = searchParams.get('deckId') ?? '';
+  const [selectedDeckId, setSelectedDeckId] = useState<string>(
+    queryDeckId || data.decks[0]?.id || '',
+  );
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const session = data.activeSession;
+  const activeDeck = session
+    ? data.decks.find((d) => d.id === session.deckId)
+    : data.decks.find((d) => d.id === selectedDeckId);
+
+  const handleStartSession = () => {
+    if (session && session.phase !== 'finished') {
+      setStartError('در حال حاضر یک جلسه نیمه‌تمام فعال دارید.');
+      return;
+    }
+
+    if (!selectedDeckId) {
+      setStartError('لطفاً یک مجموعه انتخاب کنید.');
+      return;
+    }
+
+    const now = Date.now();
+    const dueCards = getDueCardsForDeck(data.cards, selectedDeckId, now);
+    if (dueCards.length === 0) {
+      setStartError('هیچ کارت سررسیدشده‌ای برای مرور در این مجموعه وجود ندارد.');
+      return;
+    }
+
+    const newSession: StudySession = {
+      id: createId(),
+      deckId: selectedDeckId,
+      mode: 'normal',
+      phase: 'question',
+      queue: dueCards.map((c) => c.id),
+      currentIndex: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      timedOutCount: 0,
+      changedBoxCardIds: [],
+      startedAt: now,
+      finishedAt: null,
+    };
+
+    onUpdateData((prev) => ({
+      ...prev,
+      activeSession: newSession,
+    }));
+    setStartError(null);
+  };
+
+  const handleRevealAnswer = () => {
+    onUpdateData((prev) => {
+      if (!prev.activeSession || prev.activeSession.phase !== 'question') {
+        return prev;
+      }
+      return {
+        ...prev,
+        activeSession: {
+          ...prev.activeSession,
+          phase: 'answer',
+        },
+      };
+    });
+  };
+
+  const handleSubmitAnswer = (isCorrect: boolean) => {
+    const now = Date.now();
+    onUpdateData((prev) => {
+      const current = prev.activeSession;
+      if (!current || current.phase !== 'answer') {
+        return prev;
+      }
+
+      const currentCardId = current.queue[current.currentIndex];
+      if (!currentCardId) return prev;
+
+      const targetCard = prev.cards.find((c) => c.id === currentCardId);
+      if (!targetCard) return prev;
+
+      const updatedCard = reviewCard(
+        targetCard,
+        isCorrect,
+        prev.settings.testModeMinutes,
+        now,
+      );
+      const boxChanged = updatedCard.box !== targetCard.box;
+      const nextIndex = current.currentIndex + 1;
+      const isFinished = nextIndex >= current.queue.length;
+
+      return {
+        ...prev,
+        cards: prev.cards.map((c) => (c.id === targetCard.id ? updatedCard : c)),
+        activeSession: {
+          ...current,
+          currentIndex: nextIndex,
+          phase: isFinished ? 'finished' : 'question',
+          correctCount: current.correctCount + (isCorrect ? 1 : 0),
+          wrongCount: current.wrongCount + (isCorrect ? 0 : 1),
+          changedBoxCardIds:
+            boxChanged && !current.changedBoxCardIds.includes(targetCard.id)
+              ? [...current.changedBoxCardIds, targetCard.id]
+              : current.changedBoxCardIds,
+          finishedAt: isFinished ? now : null,
+        },
+      };
+    });
+  };
+
+  const handleResetFinished = () => {
+    onUpdateData((prev) => ({
+      ...prev,
+      activeSession: null,
+    }));
+  };
+
+  if (!session) {
+    const now = Date.now();
+    const selectedDeckCards = data.cards.filter((c) => c.deckId === selectedDeckId);
+    const dueCards = selectedDeckId
+      ? getDueCardsForDeck(data.cards, selectedDeckId, now)
+      : [];
+    const earliestNext = selectedDeckId
+      ? getEarliestNextReviewAt(data.cards, selectedDeckId)
+      : null;
+
+    return (
+      <div className="study-container stack">
+        <div className="page-header">
+          <h1 className="page-title">جلسه مطالعه</h1>
+        </div>
+
+        {data.decks.length === 0 ? (
+          <div className="empty-state stack">
+            <p>برای شروع مطالعه ابتدا باید یک مجموعه بسازید.</p>
+            <div>
+              <Link to="/" className="btn btn-primary">
+                رفتن به مجموعه‌ها
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="card stack">
+            <div>
+              <label htmlFor="study-deck-select" className="field-label">
+                انتخاب مجموعه
+              </label>
+              <select
+                id="study-deck-select"
+                className="select"
+                value={selectedDeckId}
+                onChange={(e) => {
+                  setSelectedDeckId(e.target.value);
+                  setStartError(null);
+                }}
+              >
+                {data.decks.map((deck) => (
+                  <option key={deck.id} value={deck.id}>
+                    {deck.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedDeckCards.length === 0 ? (
+              <p className="muted">این مجموعه هنوز هیچ کارتی ندارد.</p>
+            ) : dueCards.length === 0 && earliestNext !== null ? (
+              <div className="banner banner-warning">
+                <span>
+                  کارت سررسیدشده‌ای وجود ندارد. نزدیک‌ترین مرور بعدی:{' '}
+                  {formatDateTime(earliestNext)}
+                </span>
+              </div>
+            ) : (
+              <p className="muted">
+                تعداد کارت‌های آماده مرور: <strong>{dueCards.length}</strong>
+              </p>
+            )}
+
+            {startError && <p className="error-text">{startError}</p>}
+
+            <div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={dueCards.length === 0}
+                onClick={handleStartSession}
+              >
+                شروع جلسه مطالعه
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (session.phase === 'finished') {
+    return (
+      <div className="study-container stack">
+        <div className="card stack">
+          <h1 className="page-title">جلسه مطالعه به پایان رسید</h1>
+          <p className="muted">
+            مجموعه: {activeDeck?.name ?? 'نامشخص'} — درست: {session.correctCount} | غلط:{' '}
+            {session.wrongCount}
+          </p>
+          <div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleResetFinished}
+            >
+              شروع جلسه جدید
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentCardId = session.queue[session.currentIndex];
+  const currentCard = data.cards.find((c) => c.id === currentCardId);
+
+  if (!currentCard) {
+    return (
+      <div className="study-container card stack">
+        <p>کارت فعلی در حافظه پیدا نشد.</p>
+        <button type="button" className="btn btn-primary" onClick={handleResetFinished}>
+          بازنشانی جلسه
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="study-container stack">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="muted">
+          مجموعه: <strong>{activeDeck?.name ?? 'نامشخص'}</strong>
+        </span>
+        <div className="row">
+          <span className="badge">
+            کارت {session.currentIndex + 1} از {session.queue.length}
+          </span>
+          <span className="badge badge-success">درست: {session.correctCount}</span>
+          <span className="badge badge-warning">غلط: {session.wrongCount}</span>
+        </div>
+      </div>
+
+      <section className="study-card">
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
+          <span className="badge">جعبه {currentCard.box}</span>
+        </div>
+
+        <h2 style={{ margin: 0, fontSize: 'var(--text-xl)' }}>{currentCard.question}</h2>
+
+        {session.phase === 'question' ? (
+          <div style={{ marginTop: 'var(--space-6)' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleRevealAnswer}
+            >
+              نمایش پاسخ
+            </button>
+          </div>
+        ) : (
+          <div className="study-answer-box stack">
+            <div>
+              <div className="muted">پاسخ:</div>
+              <p style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-lg)' }}>
+                {currentCard.answer}
+              </p>
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-success"
+                onClick={() => handleSubmitAnswer(true)}
+              >
+                بلد بودم
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => handleSubmitAnswer(false)}
+              >
+                بلد نبودم
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
