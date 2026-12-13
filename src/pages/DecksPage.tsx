@@ -175,10 +175,64 @@ export function DecksPage({ data, onUpdateData }: DecksPageProps) {
                   </div>
                 ) : (
                   <>
-                    <div className="row" style={{ justifyContent: 'space-between' }}>
+                    <div
+                      className="row"
+                      style={{
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        flexWrap: 'nowrap',
+                      }}
+                    >
                       <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
                         {deck.name}
                       </h2>
+                      <div className="row" style={{ gap: 'var(--space-1)', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          aria-label={`ویرایش ${deck.name}`}
+                          title="ویرایش"
+                          onClick={() => startEditing(deck)}
+                        >
+                          <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-icon"
+                          aria-label={`حذف ${deck.name}`}
+                          title="حذف"
+                          onClick={() => handleDeleteDeck(deck)}
+                        >
+                          <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="row">
@@ -188,30 +242,60 @@ export function DecksPage({ data, onUpdateData }: DecksPageProps) {
                       </span>
                     </div>
 
-                    <div className="row" style={{ marginTop: 'auto' }}>
+                    <div className="deck-actions">
                       <Link to={`/decks/${deck.id}`} className="btn btn-primary">
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect width="14" height="14" x="8" y="8" rx="2" />
+                          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                        </svg>
                         کارت‌ها
                       </Link>
                       <Link to={`/study?deckId=${deck.id}`} className="btn">
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <polygon points="6 3 20 12 6 21 6 3" />
+                        </svg>
                         مطالعه
                       </Link>
-                      <Link to={`/quiz/${deck.id}`} className="btn">
+                      <Link
+                        to={`/quiz/${deck.id}`}
+                        className="btn deck-action-full"
+                      >
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
                         آزمون نوشتاری
                       </Link>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => startEditing(deck)}
-                      >
-                        ویرایش
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger"
-                        onClick={() => handleDeleteDeck(deck)}
-                      >
-                        حذف
-                      </button>
                     </div>
                   </>
                 )}

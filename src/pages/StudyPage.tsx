@@ -406,7 +406,7 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
             </div>
             {session.mode === 'timed' && (
               <div className="card">
-                <div className="muted">کارت‌های تمام‌شده زمان</div>
+                <div className="muted">تعداد کارت‌های میس‌شده</div>
                 <strong style={{ fontSize: 'var(--text-xl)', color: 'var(--color-warning)' }}>
                   {session.timedOutCount}
                 </strong>

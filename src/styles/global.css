@@ -201,6 +201,25 @@ select {
   border-color: rgba(242, 139, 150, 0.42);
 }
 
+.btn-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+}
+
+.deck-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.deck-action-full {
+  grid-column: 1 / -1;
+}
+
 .input,
 .textarea,
 .select {
