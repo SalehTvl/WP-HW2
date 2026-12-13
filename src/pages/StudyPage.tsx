@@ -74,6 +74,9 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
       changedBoxCardIds: [],
       startedAt: now,
       finishedAt: null,
+      cardDeadlineAt:
+        selectedMode === 'timed' ? now + TIMED_SECONDS * 1000 : null,
+      frozenRemainingSeconds: null,
     };
 
     onUpdateData((prev) => ({
@@ -86,15 +89,25 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
   };
 
   const handleRevealAnswer = () => {
+    const now = Date.now();
     onUpdateData((prev) => {
-      if (!prev.activeSession || prev.activeSession.phase !== 'question') {
+      const current = prev.activeSession;
+      if (!current || current.phase !== 'question') {
         return prev;
       }
+      const frozen =
+        current.mode === 'timed'
+          ? current.cardDeadlineAt
+            ? Math.max(0, Math.ceil((current.cardDeadlineAt - now) / 1000))
+            : TIMED_SECONDS
+          : null;
       return {
         ...prev,
         activeSession: {
-          ...prev.activeSession,
+          ...current,
           phase: 'answer',
+          cardDeadlineAt: null,
+          frozenRemainingSeconds: frozen,
         },
       };
     });
@@ -147,6 +160,11 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
             ? [...current.changedBoxCardIds, targetCard.id]
             : current.changedBoxCardIds,
         finishedAt: isFinished ? now : null,
+        cardDeadlineAt:
+          !isFinished && current.mode === 'timed'
+            ? now + TIMED_SECONDS * 1000
+            : null,
+        frozenRemainingSeconds: null,
       };
 
       onUpdateData((prev) => ({
@@ -174,9 +192,35 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
       return;
     }
 
+    if (session.phase === 'answer') {
+      setRemainingSeconds(session.frozenRemainingSeconds ?? TIMED_SECONDS);
+      return;
+    }
+
     submittedKeyRef.current = null;
-    const deadline = Date.now() + TIMED_SECONDS * 1000;
-    setRemainingSeconds(TIMED_SECONDS);
+    const deadline =
+      typeof session.cardDeadlineAt === 'number'
+        ? session.cardDeadlineAt
+        : Date.now() + TIMED_SECONDS * 1000;
+
+    if (typeof session.cardDeadlineAt !== 'number') {
+      onUpdateData((prev) => {
+        if (
+          !prev.activeSession ||
+          prev.activeSession.id !== session.id ||
+          prev.activeSession.currentIndex !== session.currentIndex
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          activeSession: {
+            ...prev.activeSession,
+            cardDeadlineAt: deadline,
+          },
+        };
+      });
+    }
 
     const syncTimer = () => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -186,6 +230,7 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
       }
     };
 
+    syncTimer();
     const intervalId = window.setInterval(syncTimer, 250);
     document.addEventListener('visibilitychange', syncTimer);
 
@@ -197,8 +242,11 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
     session?.id,
     session?.currentIndex,
     session?.mode,
-    session?.phase === 'finished',
+    session?.phase,
+    session?.cardDeadlineAt,
+    session?.frozenRemainingSeconds,
     handleSubmitAnswer,
+    onUpdateData,
   ]);
 
   const handleUndo = () => {
