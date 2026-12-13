@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { CustomSelect, type SelectOption } from '../components/CustomSelect';
 import { formatDateTime, formatDuration } from '../logic/format';
 import {
   createId,
@@ -10,6 +11,11 @@ import {
 import type { AppData, Flashcard, StudyMode, StudySession } from '../types/leitner';
 
 const TIMED_SECONDS = 15;
+
+const STUDY_MODE_OPTIONS: SelectOption<StudyMode>[] = [
+  { value: 'normal', label: 'عادی (بدون محدودیت زمان)' },
+  { value: 'timed', label: 'زمان‌دار (۱۵ ثانیه برای هر کارت)' },
+];
 
 interface HistoryEntry {
   cardBefore: Flashcard;
@@ -344,38 +350,30 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
               <label htmlFor="study-deck-select" className="field-label">
                 انتخاب مجموعه
               </label>
-              <select
+              <CustomSelect
                 id="study-deck-select"
-                className="select"
                 value={selectedDeckId}
-                onChange={(e) => {
-                  setSelectedDeckId(e.target.value);
+                options={data.decks.map((deck) => ({
+                  value: deck.id,
+                  label: deck.name,
+                }))}
+                onChange={(nextDeckId) => {
+                  setSelectedDeckId(nextDeckId);
                   setStartError(null);
                 }}
-              >
-                {data.decks.map((deck) => (
-                  <option key={deck.id} value={deck.id}>
-                    {deck.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
               <label htmlFor="study-mode-select" className="field-label">
                 حالت مطالعه
               </label>
-              <select
+              <CustomSelect
                 id="study-mode-select"
-                className="select"
                 value={selectedMode}
-                onChange={(e) =>
-                  setSelectedMode(e.target.value === 'timed' ? 'timed' : 'normal')
-                }
-              >
-                <option value="normal">عادی (بدون محدودیت زمان)</option>
-                <option value="timed">زمان‌دار (۱۵ ثانیه برای هر کارت)</option>
-              </select>
+                options={STUDY_MODE_OPTIONS}
+                onChange={setSelectedMode}
+              />
             </div>
 
             {selectedDeckCards.length === 0 ? (

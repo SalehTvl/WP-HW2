@@ -1,8 +1,15 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { CustomSelect, type SelectOption } from '../components/CustomSelect';
 import { formatDateTime } from '../logic/format';
 import { isCardDue } from '../logic/leitner';
 import { parseImportedJson } from '../logic/storage';
 import type { AppData, ReviewStatusFilter } from '../types/leitner';
+
+const STATUS_FILTER_OPTIONS: SelectOption<ReviewStatusFilter>[] = [
+  { value: 'all', label: 'همه کارت‌ها' },
+  { value: 'due', label: 'سررسیدشده' },
+  { value: 'not-due', label: 'سررسیدنشده' },
+];
 
 interface AllCardsPageProps {
   data: AppData;
@@ -152,21 +159,12 @@ export function AllCardsPage({ data, onUpdateData }: AllCardsPageProps) {
           <label htmlFor="all-cards-filter" className="field-label">
             وضعیت مرور
           </label>
-          <select
+          <CustomSelect
             id="all-cards-filter"
-            className="select"
             value={statusFilter}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val === 'all' || val === 'due' || val === 'not-due') {
-                setStatusFilter(val);
-              }
-            }}
-          >
-            <option value="all">همه کارت‌ها</option>
-            <option value="due">سررسیدشده</option>
-            <option value="not-due">سررسیدنشده</option>
-          </select>
+            options={STATUS_FILTER_OPTIONS}
+            onChange={setStatusFilter}
+          />
         </div>
       </div>
 
