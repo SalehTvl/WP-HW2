@@ -36,8 +36,6 @@ export interface StudySession {
   changedBoxCardIds: string[];
   startedAt: number;
   finishedAt: number | null;
-  cardDeadlineAt?: number | null;
-  frozenRemainingSeconds?: number | null;
 }
 
 export interface Settings {

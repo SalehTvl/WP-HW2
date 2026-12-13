@@ -130,7 +130,7 @@ function parseStudySession(value: unknown): StudySession | null {
     return null;
   }
 
-  const session: StudySession = {
+  return {
     id: value.id,
     deckId: value.deckId,
     mode: value.mode,
@@ -144,18 +144,6 @@ function parseStudySession(value: unknown): StudySession | null {
     startedAt: value.startedAt,
     finishedAt: value.finishedAt,
   };
-
-  if (isFiniteNumber(value.cardDeadlineAt) || value.cardDeadlineAt === null) {
-    session.cardDeadlineAt = value.cardDeadlineAt;
-  }
-  if (
-    isFiniteNumber(value.frozenRemainingSeconds) ||
-    value.frozenRemainingSeconds === null
-  ) {
-    session.frozenRemainingSeconds = value.frozenRemainingSeconds;
-  }
-
-  return session;
 }
 
 function parseSettings(value: unknown): Settings {

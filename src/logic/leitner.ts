@@ -133,10 +133,5 @@ export function removeCardsFromSession(
     queue: nextQueue,
     currentIndex: nextIndex,
     phase: currentWasRemoved ? 'question' : session.phase,
-    cardDeadlineAt:
-      currentWasRemoved && session.mode === 'timed'
-        ? now + 15_000
-        : session.cardDeadlineAt,
-    frozenRemainingSeconds: currentWasRemoved ? null : session.frozenRemainingSeconds,
   };
 }
