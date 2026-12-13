@@ -237,8 +237,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
               </label>
               <textarea
                 id="card-question"
+                dir="auto"
                 rows={2}
-                className="textarea"
+                className="textarea bidi-text"
                 placeholder="متن سوال را بنویسید..."
                 value={question}
                 onChange={(e) => {
@@ -253,8 +254,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
               </label>
               <textarea
                 id="card-answer"
+                dir="auto"
                 rows={2}
-                className="textarea"
+                className="textarea bidi-text"
                 placeholder="متن پاسخ را بنویسید..."
                 value={answer}
                 onChange={(e) => {
@@ -271,8 +273,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
             </label>
             <textarea
               id="cloze-text"
+              dir="auto"
               rows={3}
-              className="textarea"
+              className="textarea bidi-text"
               placeholder="مثال: پایتخت ایران [[تهران]] است و زبان رسمی آن [[فارسی]] می‌باشد."
               value={clozeText}
               onChange={(e) => {
@@ -306,8 +309,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
                 ویرایش کارت جای‌خالی (جعبه و زمان مرور کارت‌های بدون تغییر حفظ می‌شود)
               </h3>
               <textarea
+                dir="auto"
                 rows={3}
-                className="textarea"
+                className="textarea bidi-text"
                 value={editClozeText}
                 onChange={(e) => {
                   setEditClozeText(e.target.value);
@@ -347,8 +351,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
                     <div>
                       <label className="field-label">سوال</label>
                       <textarea
+                        dir="auto"
                         rows={2}
-                        className="textarea"
+                        className="textarea bidi-text"
                         value={editQuestion}
                         onChange={(e) => {
                           setEditQuestion(e.target.value);
@@ -359,8 +364,9 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
                     <div>
                       <label className="field-label">پاسخ</label>
                       <textarea
+                        dir="auto"
                         rows={2}
-                        className="textarea"
+                        className="textarea bidi-text"
                         value={editAnswer}
                         onChange={(e) => {
                           setEditAnswer(e.target.value);
@@ -420,11 +426,15 @@ export function DeckCardsPage({ data, onUpdateData }: DeckCardsPageProps) {
                     </div>
                     <div>
                       <strong>سوال: </strong>
-                      <span>{card.question}</span>
+                      <bdi dir="auto" className="bidi-text">
+                        {card.question}
+                      </bdi>
                     </div>
                     <div className="muted">
                       <strong>پاسخ: </strong>
-                      <span>{card.answer}</span>
+                      <bdi dir="auto" className="bidi-text">
+                        {card.answer}
+                      </bdi>
                     </div>
                   </>
                 )}

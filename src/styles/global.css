@@ -316,6 +316,11 @@ select {
   font-size: var(--text-sm);
 }
 
+.bidi-text {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
 /* Study card reveal */
 .study-container {
   max-width: 640px;

@@ -399,7 +399,7 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
               </strong>
             </div>
             <div className="card">
-              <div className="muted">کارت‌های تغییر جعبه داده</div>
+              <div className="muted">تعداد کارت‌هایی که جعبه‌شان تغییر کرده</div>
               <strong style={{ fontSize: 'var(--text-xl)' }}>
                 {session.changedBoxCardIds.length}
               </strong>
@@ -498,7 +498,13 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
           )}
         </div>
 
-        <h2 style={{ margin: 0, fontSize: 'var(--text-xl)' }}>{currentCard.question}</h2>
+        <h2
+          dir="auto"
+          className="bidi-text"
+          style={{ margin: 0, fontSize: 'var(--text-xl)' }}
+        >
+          {currentCard.question}
+        </h2>
 
         {session.phase === 'question' ? (
           <div style={{ marginTop: 'var(--space-6)' }}>
@@ -514,7 +520,11 @@ export function StudyPage({ data, onUpdateData }: StudyPageProps) {
           <div className="study-answer-box stack">
             <div>
               <div className="muted">پاسخ:</div>
-              <p style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-lg)' }}>
+              <p
+                dir="auto"
+                className="bidi-text"
+                style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-lg)' }}
+              >
                 {currentCard.answer}
               </p>
             </div>

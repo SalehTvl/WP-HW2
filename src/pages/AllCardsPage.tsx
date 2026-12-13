@@ -140,8 +140,9 @@ export function AllCardsPage({ data, onUpdateData }: AllCardsPageProps) {
           </label>
           <input
             id="all-cards-search"
+            dir="auto"
             type="search"
-            className="input"
+            className="input bidi-text"
             placeholder="عبارت مورد نظر را بنویسید..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -198,11 +199,15 @@ export function AllCardsPage({ data, onUpdateData }: AllCardsPageProps) {
                 </div>
                 <div>
                   <strong>سوال: </strong>
-                  <span>{card.question}</span>
+                  <bdi dir="auto" className="bidi-text">
+                    {card.question}
+                  </bdi>
                 </div>
                 <div className="muted">
                   <strong>پاسخ: </strong>
-                  <span>{card.answer}</span>
+                  <bdi dir="auto" className="bidi-text">
+                    {card.answer}
+                  </bdi>
                 </div>
               </article>
             );

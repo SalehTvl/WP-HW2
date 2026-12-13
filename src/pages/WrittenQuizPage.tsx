@@ -85,15 +85,21 @@ export function WrittenQuizPage({ data }: WrittenQuizPageProps) {
                 <div key={m.cardId} className="card stack">
                   <div>
                     <strong>سوال: </strong>
-                    <span>{m.question}</span>
+                    <bdi dir="auto" className="bidi-text">
+                      {m.question}
+                    </bdi>
                   </div>
                   <div style={{ color: 'var(--color-danger)' }}>
                     <strong>پاسخ شما: </strong>
-                    <span>{m.userAnswer || '(خالی)'}</span>
+                    <bdi dir="auto" className="bidi-text">
+                      {m.userAnswer || '(خالی)'}
+                    </bdi>
                   </div>
                   <div style={{ color: 'var(--color-success)' }}>
                     <strong>پاسخ درست: </strong>
-                    <span>{m.correctAnswer}</span>
+                    <bdi dir="auto" className="bidi-text">
+                      {m.correctAnswer}
+                    </bdi>
                   </div>
                 </div>
               ))}
@@ -163,7 +169,13 @@ export function WrittenQuizPage({ data }: WrittenQuizPageProps) {
       </div>
 
       <section className="study-card stack">
-        <h2 style={{ margin: 0, fontSize: 'var(--text-xl)' }}>{currentCard.question}</h2>
+        <h2
+          dir="auto"
+          className="bidi-text"
+          style={{ margin: 0, fontSize: 'var(--text-xl)' }}
+        >
+          {currentCard.question}
+        </h2>
 
         <form className="stack" onSubmit={handleCheckAnswer}>
           <div>
@@ -172,8 +184,9 @@ export function WrittenQuizPage({ data }: WrittenQuizPageProps) {
             </label>
             <input
               id="quiz-answer-input"
+              dir="auto"
               type="text"
-              className="input"
+              className="input bidi-text"
               placeholder="پاسخ را تایپ کنید..."
               value={userInput}
               disabled={checkedResult !== null}
@@ -195,9 +208,16 @@ export function WrittenQuizPage({ data }: WrittenQuizPageProps) {
                 }`}
               >
                 <span>
-                  {checkedResult
-                    ? 'پاسخ شما درست بود!'
-                    : `پاسخ نادرست بود. جواب درست: ${currentCard.answer}`}
+                  {checkedResult ? (
+                    'پاسخ شما درست بود!'
+                  ) : (
+                    <>
+                      پاسخ نادرست بود. جواب درست:{' '}
+                      <bdi dir="auto" className="bidi-text">
+                        {currentCard.answer}
+                      </bdi>
+                    </>
+                  )}
                 </span>
               </div>
               <div>
