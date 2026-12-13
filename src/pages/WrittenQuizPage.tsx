@@ -128,7 +128,8 @@ export function WrittenQuizPage({ data }: WrittenQuizPageProps) {
 
     const trimmedUser = userInput.trim();
     const trimmedExpected = currentCard.answer.trim();
-    const isCorrect = trimmedUser === trimmedExpected;
+    const isCorrect =
+      trimmedUser.toLowerCase() === trimmedExpected.toLowerCase();
 
     setCheckedResult(isCorrect);
     if (isCorrect) {
